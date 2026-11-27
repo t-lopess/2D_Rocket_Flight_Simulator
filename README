@@ -7,7 +7,6 @@ I developed this project independently during the summer after completing my fir
 The simulator is intentionally a 2D preliminary model rather than a high-fidelity flight simulator. Its architecture is designed to provide a foundation for progressively adding more advanced aerospace physics as my studies progress.
 
 
-
 Overview
 
 The vehicle is represented as a point mass with four states:
