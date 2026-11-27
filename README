@@ -1,0 +1,385 @@
+2D Orbital Trajectory & Flight Dynamics Simulator
+
+A custom MATLAB-based 3-DOF (Degree-of-Freedom) point-mass flight dynamics simulator designed to model the flight of a multi-stage launch vehicle from liftoff through powered ascent, ballistic flight, atmospheric re-entry, parachute deployment, and ground impact.
+
+I developed this project independently during the summer after completing my first year of Aerospace Engineering. My coursework provided the foundations in mechanics, calculus, and differential equations, while the orbital mechanics, aerodynamic modelling, and numerical integration methods were researched and implemented independently.
+
+The simulator is intentionally a 2D preliminary model rather than a high-fidelity flight simulator. Its architecture is designed to provide a foundation for progressively adding more advanced aerospace physics as my studies progress.
+
+
+Overview
+
+The vehicle is represented as a point mass with four states:
+
+Y = [x, y, vx, vy]
+
+where:
+
+x = downrange position
+y = altitude
+vx = horizontal velocity
+vy = vertical velocity
+
+MATLAB's ode45 solver integrates these equations of motion throughout the flight.
+
+
+The simulation is divided into several dynamic phases:
+
+Powered first-stage ascent
+Upper-stage powered flight and coast
+Lifting atmospheric re-entry
+Drogue parachute descent
+Main parachute descent
+Ground impact
+
+Each phase can use different vehicle and aerodynamic parameters, with MATLAB event functions controlling the transitions between them.
+
+
+Key Features
+3-DOF Flight Dynamics
+
+The core solver calculates translational motion while accounting for:
+
+Thrust
+Variable vehicle mass
+Gravity
+Centrifugal acceleration
+Aerodynamic drag
+Aerodynamic lift
+
+The vehicle is treated as a point mass, so rotational dynamics and rigid-body effects are not currently modelled.
+
+
+Numerical Integration
+
+The equations of motion are solved using MATLAB's ode45 adaptive Runge-Kutta solver.
+
+Flight phases are connected using event functions that detect conditions such as engine cutoffs, parachute deployment altitudes, and ground impact.
+
+
+Multi-Stage Vehicle Model
+
+The simulator supports separate first- and second-stage vehicle properties, including:
+
+Dry mass
+Propellant mass
+Thrust
+Specific impulse
+Burn time
+Reference area
+Drag coefficient
+Re-entry aerodynamic coefficients
+
+Mass decreases continuously during powered flight according to the engine's propellant mass flow.
+
+
+Atmospheric Drag and Lift
+
+Aerodynamic forces are calculated from dynamic pressure:
+
+q = 1/2 * rho * V^2
+
+where:
+
+q = dynamic pressure
+rho = atmospheric density
+V = vehicle velocity
+
+Drag is calculated using:
+
+D = q * Cd * A
+
+and lift using:
+
+L = q * Cl * A
+
+The aerodynamic configuration can change between ascent and re-entry, allowing the simulator to model a simplified lifting-body re-entry profile.
+
+
+Variable Gravity
+
+Gravity follows an inverse-square relationship with distance from Earth's centre:
+
+g(h) = g0 * (RE / (RE + h))^2
+
+where:
+
+g0 = standard gravitational acceleration
+RE = Earth's radius
+h = altitude
+
+A simplified centrifugal acceleration term is also included to represent the reduction in effective gravity at high horizontal velocities.
+
+
+Atmospheric Modelling
+
+The project includes a custom ISA-based atmospheric model in get_isa_density.m.
+
+The atmosphere is divided into simplified layers, with temperature, pressure, and density calculated as a function of altitude.
+
+The main Live Script can additionally retrieve atmospheric data from Open-Meteo for a selected launch site and date, allowing the simulation to use temperature and pressure data representative of the selected conditions.
+
+
+Flight Sequencing
+
+The main simulation is split into several numerical integrations rather than attempting to represent the entire flight with one set of equations.
+
+Stage 1 — Powered Ascent
+
+The vehicle begins at ground level with zero velocity.
+
+A predefined pitch schedule gradually rotates the thrust vector away from vertical, producing a simplified gravity-turn trajectory.
+
+The first-stage mass decreases as propellant is consumed until engine cutoff.
+
+Stage 2 — Upper Stage and Coast
+
+The vehicle transitions to the second-stage configuration and continues through powered flight and subsequent coast.
+
+Following engine cutoff, the aerodynamic model changes to represent the higher-drag configuration used during atmospheric re-entry.
+
+Stage 3 — Drogue Descent
+
+At approximately 7,620 m (25,000 ft), an ODE event triggers deployment of the drogue parachutes.
+
+The vehicle then continues its descent using the corresponding parachute aerodynamic properties.
+
+Stage 4 — Main Parachutes
+
+At approximately 2,895 m (9,500 ft), the main parachute event is triggered.
+
+The larger parachute system significantly increases drag and reduces the vehicle's descent velocity until it reaches ground level.
+
+
+Event Functions
+
+The simulator uses three dedicated ODE event functions:
+
+Function	Purpose
+drogue_event.m	Detects drogue deployment altitude
+chute_event.m	Detects main parachute deployment altitude
+ground_event.m	Terminates the simulation at ground impact
+
+This event-driven structure allows the solver to stop one flight phase precisely and use its final state as the initial condition for the next.
+
+
+Launch Sites and Vehicles
+
+The main Live Script contains selectable launch-site and vehicle configurations.
+
+Current launch-site options include:
+
+Cape Canaveral
+IST Alameda
+EuRoc's Launch Site
+Baikonur Cosmodrome
+Guiana Space Centre
+
+The project currently includes approximate configurations for:
+
+Saturn V
+Falcon 9
+
+The vehicle parameters are intended for simulation purposes rather than as authoritative engineering specifications.
+
+
+Telemetry
+
+After the individual flight phases are completed, their results are combined into a single trajectory dataset.
+
+The simulator then generates a four-panel telemetry dashboard showing:
+
+Trajectory
+
+Altitude versus downrange distance.
+
+Velocity
+
+Vehicle velocity over mission time, including key events such as MECO (Main Engine Cut Off), SECO (Second Engine Cut Off), and apogee.
+
+Acceleration
+
+Vehicle acceleration expressed in multiples of standard gravity.
+
+Dynamic Pressure
+
+Dynamic pressure throughout the flight, allowing the location and magnitude of Max-Q to be identified.
+
+The console also reports key flight parameters such as:
+
+Maximum dynamic pressure
+Time of Max-Q
+MECO
+SECO
+Apogee altitude
+Apogee time
+Total flight duration
+
+
+Project Structure
+Rocket_Simulator
+│
+├── Rocket_Simulator_MAIN.mlx
+├── flight_solver.m
+├── get_isa_density.m
+├── drogue_event.m
+├── chute_event.m
+└── ground_event.m
+
+Rocket_Simulator_MAIN.mlx
+
+Main Live Script containing the vehicle definitions, launch configuration, atmospheric-data retrieval, flight sequencing, telemetry calculations, and plotting.
+
+flight_solver.m
+
+Core equations-of-motion function. Calculates the vehicle's acceleration and state derivatives from the current flight conditions.
+
+get_isa_density.m
+
+ISA-based atmospheric temperature, pressure, and density model.
+
+Event Functions
+
+The three event files control the transitions between the re-entry, parachute, and terminal flight phases.
+
+
+
+Current Assumptions
+
+The simulator deliberately uses several simplifications to keep the model within a manageable 2D framework.
+
+3-DOF Point Mass
+
+The vehicle does not currently model:
+
+Roll, pitch, or yaw dynamics
+Angular velocity
+Moments of inertia
+Centre-of-gravity movement
+Aerodynamic moments
+
+Simplified Aerodynamics
+
+Cl and Cd are treated as fixed values for each flight configuration rather than being calculated as functions of Mach number, angle of attack, Reynolds number, or other aerodynamic variables.
+
+Simplified Earth
+
+Earth is represented as a sphere.
+
+The model does not currently include:
+
+Earth rotation
+Coriolis effects
+J2 perturbations (how a non-spherical shape alters a satellite's orbit)
+Atmospheric rotation
+Launch-site rotational velocity
+
+Ideal Guidance
+
+The thrust vector follows a predefined pitch schedule.
+
+There is currently no closed-loop guidance or attitude-control system, so the vehicle effectively follows an ideal commanded trajectory.
+
+Simplified Atmosphere
+
+The ISA model assumes standard atmospheric conditions.
+
+The Open-Meteo integration provides a more representative temperature and pressure profile for selected launch conditions, but wind, turbulence, and detailed weather dynamics are not currently simulated.
+
+No Thermal Model
+
+Aerodynamic pressure and mechanical loads are calculated, but atmospheric heating is not.
+
+There is currently no:
+
+Convective heat-flux model (thermal energy transfers between a solid surface and a moving fluid)
+Radiative heating model (calculates how thermal energy moves via electromagnetic radiation between surfaces, or through an absorbing, emitting, and scattering medium)
+Ablation model (when extreme heat and fast gas flow wear away or melt the protective materials inside the engine or nozzle)
+Thermal protection system model (protecting the internal components)
+
+Simplified Parachutes
+
+Parachutes are represented using effective drag areas and coefficients.
+
+Inflation dynamics, canopy deformation, line loads, failure modes, and wind effects are outside the current model.
+
+Running the Simulator
+Requirements
+MATLAB R2026a or compatible version
+Internet connection when using Open-Meteo atmospheric data
+
+
+Setup
+
+Place all project files in the same MATLAB working directory and open:
+
+Rocket_Simulator_MAIN.mlx
+Configuration
+
+The main script allows parameters such as the following to be modified:
+
+select_site
+launch_date
+launch_hour
+select_rocket
+Stage1.Pitch
+Stage2.Pitch
+Stage2.CoastCd
+Stage2.CoastCl
+
+Changing these values allows different launch conditions, vehicles, and flight profiles to be investigated.
+A new rocket may also be added by defining its own parameters. The simulator will attempt to run with the provided values, but the results will only be meaningful if the parameters are physically reasonable and internally consistent.
+
+Run the Live Script to execute the simulation and generate the telemetry dashboard.
+
+
+Limitations and Future Development
+
+This project is intended as a developing aerospace engineering model, not a flight-certified simulation.
+
+The current architecture provides a foundation for future additions such as:
+
+Full 6-DOF rigid-body dynamics (how it moves and rotates over x, y and z)
+Quaternion attitude representation (four-dimensional mathematical vector to describe the 3D orientation (or attitude) of an object in space)
+Engine gimbal and thrust-vector control (steer both inside and outside the atmosphere)
+Closed-loop guidance (compares where it is and where it needs to go)
+Earth's rotation and Coriolis effects
+Higher-fidelity orbital propagation
+Mach-dependent aerodynamic coefficients
+Angle-of-attack modelling
+Wind and atmospheric uncertainty
+Convective and radiative heating
+Ablative heat-shield modelling
+More detailed parachute dynamics
+Real-time 3D visualization
+
+The long-term goal is to progressively replace the current approximations with higher-fidelity physics as my aerospace engineering knowledge develops.
+
+
+Project Status
+
+Active development
+
+The current version provides a complete end-to-end 2D flight simulation incorporating:
+
+3-DOF point-mass dynamics
+Numerical ODE integration
+Multi-stage propulsion
+Variable mass
+Atmospheric drag and lift
+Altitude-dependent gravity
+Simplified centrifugal effects
+ISA atmospheric modelling
+External atmospheric data
+Event-driven parachute deployment
+Telemetry generation
+Max-Q and apogee analysis
+
+The project is primarily intended as a personal aerospace engineering development and learning platform.
+
+
+Disclaimer
+
+This simulator uses simplified and approximate vehicle, aerodynamic, atmospheric, and guidance models.
+
+It is intended for educational and engineering-development purposes only and should not be used for real-world launch planning, vehicle design, flight operations, or safety-critical analysis.

@@ -1,0 +1,85 @@
+% Core 3-DOF physics engine evaluating state derivatives [x; y; vx; vy] for ode45.
+% Computes variable mass dynamics, thrust, gravity, centrifugal relief, drag, and lift.
+
+function dYdt = flight_solver(t, Y, Stage)
+
+%on ode45 it does not know what h and v are, so to write equations easier we rename them
+x = Y(1); 
+y = Y(2);
+vx = Y(3);
+vy = Y(4);
+
+
+t_local = t - Stage.StartTime;
+
+%environment
+g0 = 9.80665;
+R_earth = 6371000;
+g = g0 * (R_earth / (R_earth + y))^2;
+
+%uses get_isa_density for density and pressure for the calculations
+[density, P_atm] = get_isa_density(y);
+
+%mass change, based on the stage and time
+
+if t_local <= Stage.BurnTime
+    current_mass = Stage.TotalMass - (Stage.MassFlowRate * t_local);
+else
+    current_mass = Stage.TotalMass - Stage.MassFlowRate * Stage.BurnTime;
+end
+
+%thrust change, based on the stage
+
+if t_local <= Stage.BurnTime
+    current_thrust = Stage.ThrustVac - (Stage.ThrustVac - Stage.Thrust_sl) * (P_atm / 101325);
+else
+    current_thrust = 0;  %engine cutoff
+end
+
+%module of speed, using Pythagorean theorem
+v = sqrt(vx^2 + vy^2);
+
+%Aerodynamic drag
+if t_local <= Stage.BurnTime
+    %Engine is firing: sleek aerodynamic profile
+    drag = 0.5 * density * v^2 * Stage.Cd * Stage.Area;
+    lift = 0; %Sleek rockets ascending symmetrically generate negligible body lift
+else
+    %Engine is off: blunt-body aero-braking profile
+    %Uses the Coast properties
+    drag = 0.5 * density * v^2 * Stage.CoastCd * Stage.CoastArea;
+    lift = 0.5 * density * v^2 * Stage.CoastCl * Stage.CoastArea; %helps in re-entry
+end
+
+%to tell where the rocket is moving
+flight_angle = atan2(vy, vx);
+
+%to tell where the engine is pointing
+
+if t_local <= Stage.BurnTime
+    %The engine smoothly tilts from StartPitch to the target pitch
+    current_pitch_deg = Stage.StartPitch - ((Stage.StartPitch - Stage.Pitch) * (t_local / Stage.BurnTime));
+    pitch_angle = deg2rad(current_pitch_deg); 
+else
+    %During coast phases, the rocket just points where it is flying
+    pitch_angle = flight_angle; 
+end
+
+
+%acceleration
+
+%Centrifugal force pushes UP against gravity as horizontal speed increases
+full_centrifugal_accel = (vx^2) / (R_earth + Y(2));
+
+centrifugal_accel = min(full_centrifugal_accel, g);
+
+
+ax = (current_thrust*cos(pitch_angle) - drag*cos(flight_angle) - lift*sin(flight_angle)) / current_mass;
+
+ay = ((current_thrust*sin(pitch_angle) - drag*sin(flight_angle) + lift*cos(flight_angle)) / current_mass) - g + centrifugal_accel;
+
+
+%function output
+dYdt = [vx; vy; ax; ay];
+
+end
