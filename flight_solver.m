@@ -1,7 +1,7 @@
 % Core 3-DOF physics engine evaluating state derivatives [x; y; vx; vy] for ode45.
 % Computes variable mass dynamics, thrust, gravity, centrifugal relief, drag, and lift.
 
-function dYdt = flight_solver(t, Y, Stage)
+function dYdt = flight_solver(t, Y, Stage, calc_density, calc_pressure, calc_gravity)
 
 %on ode45 it does not know what h and v are, so to write equations easier we rename them
 x = Y(1); 
@@ -13,12 +13,11 @@ vy = Y(4);
 t_local = t - Stage.StartTime;
 
 %environment
-g0 = 9.80665;
-R_earth = 6371000;
-g = g0 * (R_earth / (R_earth + y))^2;
+R_earth = 6371008.4;            % keep: still needed for the centrifugal term
+g       = calc_gravity(y);
+density = calc_density(y);
+P_atm   = calc_pressure(y);
 
-%uses get_isa_density for density and pressure for the calculations
-[density, P_atm] = get_isa_density(y);
 
 %mass change, based on the stage and time
 
